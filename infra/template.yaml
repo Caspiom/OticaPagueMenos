@@ -118,6 +118,22 @@ Resources:
         SigningBehavior: always
         SigningProtocol: sigv4
 
+  MediaCorsPolicy:
+    Type: AWS::CloudFront::ResponseHeadersPolicy
+    Properties:
+      ResponseHeadersPolicyConfig:
+        Name: !Sub '${AWS::StackName}-media-cors'
+        CorsConfig:
+          AccessControlAllowOrigins:
+            Items: ['*']
+          AccessControlAllowMethods:
+            Items: [GET, HEAD]
+          AccessControlAllowHeaders:
+            Items: ['*']
+          AccessControlMaxAgeSec: 3600
+          OriginOverride: true
+          AccessControlAllowCredentials: false
+
   MediaDistribution:
     Type: AWS::CloudFront::Distribution
     Properties:
@@ -139,8 +155,7 @@ Resources:
           Compress: true
           # Managed-CachingOptimized
           CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6
-          # Managed-SimpleCORS
-          ResponseHeadersPolicyId: 60669652-455b-4ae9-85a4-6e3e5ab2eb61
+          ResponseHeadersPolicyId: !Ref MediaCorsPolicy
 
   MediaBucketPolicy:
     Type: AWS::S3::BucketPolicy
