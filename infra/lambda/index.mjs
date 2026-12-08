@@ -93,7 +93,49 @@ export function clean(input, existing = {}) {
   }
 }
 
-const imageKeys = (item) => (item?.variants ?? []).flatMap((v) => v.images)
+const imageKeys = (item) =>
+  isPromo(item) ? (item.image ? [item.image] : []) : (item?.variants ?? []).flatMap((v) => v.images)
+
+// ───────── promoções ─────────
+// Ficam na mesma tabela dos óculos, com id "promo-<uuid>" (id de óculos nunca começa assim).
+const PROMO_PREFIX = 'promo-'
+const isPromo = (item) => typeof item?.id === 'string' && item.id.startsWith(PROMO_PREFIX)
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
+// Hoje em Salvador (a promoção vale até o fim do dia de `endsAt`).
+const todayBahia = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Bahia' })
+
+export function cleanPromo(input, existing = {}) {
+  const d = { ...existing, ...input }
+  const str = (v) => (typeof v === 'string' ? v.trim() : '')
+
+  const title = str(d.title)
+  if (!title || title.length > 80) throw new HttpError(400, 'Título obrigatório (até 80 caracteres).')
+  const text = str(d.text)
+  if (text.length > 400) throw new HttpError(400, 'Texto longo demais (máx. 400).')
+  const badge = str(d.badge)
+  if (badge.length > 20) throw new HttpError(400, 'Selo longo demais (máx. 20 caracteres).')
+
+  const image = d.image ? String(d.image) : null
+  if (image !== null && !IMAGE_KEY.test(image)) throw new HttpError(400, 'Imagem inválida.')
+
+  const endsAt = d.endsAt ? String(d.endsAt) : null
+  if (endsAt !== null) {
+    const t = Date.parse(`${endsAt}T00:00:00Z`)
+    if (!DATE_RE.test(endsAt) || Number.isNaN(t) || new Date(t).toISOString().slice(0, 10) !== endsAt) {
+      throw new HttpError(400, 'Data de validade inválida.')
+    }
+  }
+
+  return {
+    id: existing.id,
+    title,
+    text,
+    badge,
+    image,
+    endsAt,
+    active: d.active === undefined ? true : Boolean(d.active),
+  }
+}
 
 // ───────── catalog.json público ─────────
 async function scanAll() {
@@ -104,11 +146,34 @@ async function scanAll() {
     items.push(...(r.Items ?? []))
     ExclusiveStartKey = r.LastEvaluatedKey
   } while (ExclusiveStartKey)
-  return items.sort((a, b) => a.position - b.position || a.name.localeCompare(b.name))
+  return items.filter((i) => !isPromo(i)).sort((a, b) => a.position - b.position || a.name.localeCompare(b.name))
+}
+
+async function scanPromos() {
+  const items = []
+  let ExclusiveStartKey
+  do {
+    const r = await db.send(new ScanCommand({ TableName: TABLE, ConsistentRead: true, ExclusiveStartKey }))
+    items.push(...(r.Items ?? []))
+    ExclusiveStartKey = r.LastEvaluatedKey
+  } while (ExclusiveStartKey)
+  // Mais novas primeiro.
+  return items.filter(isPromo).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))
 }
 
 export async function rebuildCatalog() {
-  const items = await scanAll()
+  const [items, promoItems] = await Promise.all([scanAll(), scanPromos()])
+  const today = todayBahia()
+  const promotions = promoItems
+    .filter((p) => p.active && (!p.endsAt || p.endsAt >= today))
+    .map((p) => ({
+      id: p.id,
+      title: p.title,
+      text: p.text,
+      badge: p.badge,
+      image: p.image ? `${MEDIA_BASE_URL}/${encodeURI(p.image)}` : null,
+      endsAt: p.endsAt,
+    }))
   const products = items
     .filter((p) => p.active)
     .map((p) => ({
@@ -129,7 +194,7 @@ export async function rebuildCatalog() {
     new PutObjectCommand({
       Bucket: MEDIA_BUCKET,
       Key: 'catalog.json',
-      Body: JSON.stringify({ updatedAt: new Date().toISOString(), products }),
+      Body: JSON.stringify({ updatedAt: new Date().toISOString(), products, promotions }),
       ContentType: 'application/json',
       CacheControl: 'public, max-age=60',
     }),
@@ -170,7 +235,7 @@ async function createProduct(body) {
 
 async function updateProduct(id, body) {
   const { Item: existing } = await db.send(new GetCommand({ TableName: TABLE, Key: { id }, ConsistentRead: true }))
-  if (!existing) throw new HttpError(404, 'Produto não encontrado.')
+  if (!existing || isPromo(existing)) throw new HttpError(404, 'Produto não encontrado.')
   const item = {
     ...clean(body, existing),
     createdAt: existing.createdAt,
@@ -184,10 +249,43 @@ async function updateProduct(id, body) {
 }
 
 async function deleteProduct(id) {
+  if (id.startsWith(PROMO_PREFIX)) throw new HttpError(404, 'Produto não encontrado.')
   const { Attributes } = await db.send(
     new DeleteCommand({ TableName: TABLE, Key: { id }, ReturnValues: 'ALL_OLD' }),
   )
   if (!Attributes) throw new HttpError(404, 'Produto não encontrado.')
+  await rebuildCatalog()
+  await deleteImages(imageKeys(Attributes))
+  return json(200, { deleted: id })
+}
+
+async function listPromos() {
+  return json(200, { promos: await scanPromos() })
+}
+
+async function createPromo(body) {
+  const now = new Date().toISOString()
+  const item = { ...cleanPromo(body, { id: PROMO_PREFIX + randomUUID() }), createdAt: now, updatedAt: now }
+  await db.send(new PutCommand({ TableName: TABLE, Item: item }))
+  await rebuildCatalog()
+  return json(201, item)
+}
+
+async function updatePromo(id, body) {
+  const { Item: existing } = await db.send(new GetCommand({ TableName: TABLE, Key: { id }, ConsistentRead: true }))
+  if (!existing || !isPromo(existing)) throw new HttpError(404, 'Promoção não encontrada.')
+  const item = { ...cleanPromo(body, existing), createdAt: existing.createdAt, updatedAt: new Date().toISOString() }
+  await db.send(new PutCommand({ TableName: TABLE, Item: item }))
+  await rebuildCatalog()
+  const kept = new Set(imageKeys(item))
+  await deleteImages(imageKeys(existing).filter((k) => !kept.has(k)))
+  return json(200, item)
+}
+
+async function deletePromo(id) {
+  if (!id.startsWith(PROMO_PREFIX)) throw new HttpError(404, 'Promoção não encontrada.')
+  const { Attributes } = await db.send(new DeleteCommand({ TableName: TABLE, Key: { id }, ReturnValues: 'ALL_OLD' }))
+  if (!Attributes) throw new HttpError(404, 'Promoção não encontrada.')
   await rebuildCatalog()
   await deleteImages(imageKeys(Attributes))
   return json(200, { deleted: id })
@@ -247,6 +345,14 @@ export async function handler(event) {
         return await updateProduct(id, parseBody(event))
       case 'DELETE /products/{id}':
         return await deleteProduct(id)
+      case 'GET /promos':
+        return await listPromos()
+      case 'POST /promos':
+        return await createPromo(parseBody(event))
+      case 'PATCH /promos/{id}':
+        return await updatePromo(id, parseBody(event))
+      case 'DELETE /promos/{id}':
+        return await deletePromo(id)
       case 'POST /uploads':
         return await createUpload(parseBody(event))
       default:

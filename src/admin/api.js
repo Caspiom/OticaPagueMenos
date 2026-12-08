@@ -107,6 +107,11 @@ export const createProduct = (p) => request('POST', '/products', p)
 export const updateProduct = (id, patch) => request('PATCH', `/products/${id}`, patch)
 export const deleteProduct = (id) => request('DELETE', `/products/${id}`)
 
+export const listPromos = () => request('GET', '/promos').then((d) => d.promos)
+export const createPromo = (p) => request('POST', '/promos', p)
+export const updatePromo = (id, patch) => request('PATCH', `/promos/${id}`, patch)
+export const deletePromo = (id) => request('DELETE', `/promos/${id}`)
+
 // ───────── fotos ─────────
 
 const MAX_SIDE = 1600

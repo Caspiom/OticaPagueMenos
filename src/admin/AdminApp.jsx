@@ -1,13 +1,17 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Routes, Route, Link } from 'react-router-dom'
+import { Routes, Route, Link, useLocation } from 'react-router-dom'
 import { LogOut, ExternalLink } from 'lucide-react'
 import Login from './Login'
 import ProductList from './ProductList'
 import ProductForm from './ProductForm'
+import PromoList from './PromoList'
+import PromoForm from './PromoForm'
 import { getToken, signOut } from './api'
 
 export default function AdminApp() {
   const [auth, setAuth] = useState('checking') // checking | out | in
+  const { pathname } = useLocation()
+  const inPromos = pathname.startsWith('/admin/promocoes')
 
   useEffect(() => {
     document.title = 'Painel | Ótica Pague Menos'
@@ -45,10 +49,30 @@ export default function AdminApp() {
           </div>
         </div>
       </header>
+      <nav className="max-w-5xl mx-auto px-4 pt-6 flex gap-2" aria-label="Seções do painel">
+        {[
+          ['/admin', 'Óculos', !inPromos],
+          ['/admin/promocoes', 'Promoções', inPromos],
+        ].map(([to, label, active]) => (
+          <Link
+            key={to}
+            to={to}
+            aria-current={active ? 'page' : undefined}
+            className={`px-4 py-2 rounded-full text-sm font-semibold transition-colors ${
+              active ? 'bg-brand-yellow text-brand-black' : 'bg-white/5 text-white/60 hover:bg-white/10'
+            }`}
+          >
+            {label}
+          </Link>
+        ))}
+      </nav>
       <main className="max-w-5xl mx-auto px-4 py-8">
         <Routes>
           <Route index element={<ProductList onExpired={expired} />} />
           <Route path="novo" element={<ProductForm onExpired={expired} />} />
+          <Route path="promocoes" element={<PromoList onExpired={expired} />} />
+          <Route path="promocoes/nova" element={<PromoForm onExpired={expired} />} />
+          <Route path="promocoes/:id" element={<PromoForm onExpired={expired} />} />
           <Route path=":id" element={<ProductForm onExpired={expired} />} />
         </Routes>
       </main>

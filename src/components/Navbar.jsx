@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { Menu, X, MessageCircle } from 'lucide-react'
 import { WHATSAPP_LINK } from '../constants'
+import { useCatalog } from '../catalog/catalog'
 
 const navLinks = [
   { label: 'Início', href: '/#inicio' },
@@ -14,6 +15,10 @@ export default function Navbar() {
   const [scrolled, setScrolled] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
   const { pathname } = useLocation()
+  const { promotions } = useCatalog()
+  const links = promotions.length
+    ? [navLinks[0], { label: 'Promoções', href: '/#promocoes' }, ...navLinks.slice(1)]
+    : navLinks
   const isCatalog = pathname === '/catalogo' || pathname.startsWith('/armacao/')
 
   useEffect(() => {
@@ -45,7 +50,7 @@ export default function Navbar() {
 
           {/* Desktop Navigation */}
           <nav className="hidden lg:flex items-center gap-8">
-            {navLinks.map((link) => (
+            {links.map((link) => (
               <a
                 key={link.href}
                 href={link.href}
@@ -101,7 +106,7 @@ export default function Navbar() {
         }`}
       >
         <div className="bg-brand-black/98 backdrop-blur-md border-t border-white/10 px-6 py-6 space-y-1">
-          {navLinks.map((link) => (
+          {links.map((link) => (
             <a
               key={link.href}
               href={link.href}

@@ -60,7 +60,7 @@ function loadCatalog() {
       if (!r.ok) throw new Error(`catalog.json: ${r.status}`)
       return r.json()
     })
-    .then((data) => data.products)
+    .then((data) => ({ products: data.products, promotions: data.promotions ?? [] }))
     .catch((err) => {
       cache = undefined // permite tentar de novo na próxima montagem
       throw err
@@ -69,16 +69,26 @@ function loadCatalog() {
 }
 
 export function useCatalog() {
-  const [state, setState] = useState({ products: null, error: false })
+  const [state, setState] = useState({ products: null, promotions: [], error: false })
   useEffect(() => {
     let alive = true
     loadCatalog().then(
-      (products) => alive && setState({ products, error: false }),
-      () => alive && setState({ products: null, error: true }),
+      ({ products, promotions }) => alive && setState({ products, promotions, error: false }),
+      () => alive && setState({ products: null, promotions: [], error: true }),
     )
     return () => {
       alive = false
     }
   }, [])
-  return { ...state, loading: !state.products && !state.error }
+  // O catalog.json fica em cache; promoção com validade vencida some aqui mesmo sem novo upload.
+  const today = new Date().toLocaleDateString('en-CA')
+  const promotions = state.promotions.filter((p) => !p.endsAt || p.endsAt >= today)
+  return { ...state, promotions, loading: !state.products && !state.error }
+}
+
+export const formatDate = (iso) => iso.split('-').reverse().join('/')
+
+export function promoWhatsappLink(promo) {
+  const msg = `Olá! Vi a promoção "${promo.title}" no site e quero saber mais. Ainda está valendo?`
+  return `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(msg)}`
 }

@@ -2,6 +2,7 @@ import Navbar from '../components/Navbar'
 import Hero from '../components/Hero'
 import BrandsStrip from '../components/BrandsStrip'
 import FeaturedProducts from '../components/FeaturedProducts'
+import PromoSection from '../components/PromoSection'
 import Services from '../components/Services'
 import About from '../components/About'
 import Testimonials from '../components/Testimonials'
@@ -19,6 +20,7 @@ export default function HomePage() {
         <Hero />
         <PriceBar />
         <BrandsStrip />
+        <PromoSection />
         <FeaturedProducts />
         <Services />
         <About />
