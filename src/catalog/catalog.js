@@ -2,6 +2,12 @@ import { useEffect, useState } from 'react'
 import { CONFIG } from '../config'
 import { WHATSAPP_NUMBER } from '../constants'
 
+// Itens por página no catálogo público.
+export const PAGE_SIZE = 24
+
+// Endereço oficial: o link vai dentro da mensagem de WhatsApp, então não pode ser localhost/preview.
+export const SITE_URL = 'https://www.oticaspaguemenos.com.br'
+
 export const CATEGORIES = ['Feminino', 'Masculino', 'Infantil', 'Unissex']
 export const TAGS = ['Destaque', 'Novo', 'Promoção']
 
@@ -20,11 +26,29 @@ export const formatPrice = (price) =>
 // Só para o painel: a API de admin devolve chaves; o catalog.json público já traz URLs completas.
 export const mediaUrl = (key) => `${CONFIG.mediaUrl}/${encodeURI(key)}`
 
-// Cor só entra na mensagem quando o cliente realmente escolheu entre opções.
+// Cor só aparece quando o cliente realmente tem opções (ou a cor não é o "Padrão" da migração).
+const hasColorChoice = (product, variant) =>
+  Boolean(variant) && (product.variants.length > 1 || variant.name !== 'Padrão')
+
+const slugify = (s) =>
+  s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+
+// /armacao/<id>/<nome-legivel>?cor=Azul  (o id é o que vale; o nome é só para quem lê o link)
+export function productPath(product, variant) {
+  const cor = hasColorChoice(product, variant) ? `?cor=${encodeURIComponent(variant.name)}` : ''
+  return `/armacao/${encodeURIComponent(product.id)}/${slugify(product.name)}${cor}`
+}
+
+export const productUrl = (product, variant) => SITE_URL + productPath(product, variant)
+
+// A mensagem leva o nome, a cor e o link da página do modelo (foto + cor exata) para o vendedor.
 export function whatsappLink(product, variant) {
-  const hasChoice = product.variants.length > 1 || (variant && variant.name !== 'Padrão')
-  const color = hasChoice && variant ? ` na cor ${variant.name}` : ''
-  const msg = `Olá! Vi no site e tenho interesse na armação "${product.name}"${color}. Pode me dar mais informações?`
+  const color = hasColorChoice(product, variant) ? `\nCor: ${variant.name}` : ''
+  const msg =
+    `Olá! Vi no site e tenho interesse nesta armação:\n\n` +
+    `*${product.name}*${color}\n` +
+    `${productUrl(product, variant)}\n\n` +
+    `Pode me dar mais informações?`
   return `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(msg)}`
 }
 

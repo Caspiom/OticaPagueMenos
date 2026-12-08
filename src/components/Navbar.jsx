@@ -14,7 +14,7 @@ export default function Navbar() {
   const [scrolled, setScrolled] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
   const { pathname } = useLocation()
-  const isCatalog = pathname === '/catalogo'
+  const isCatalog = pathname === '/catalogo' || pathname.startsWith('/armacao/')
 
   useEffect(() => {
     const handleScroll = () => setScrolled(window.scrollY > 60)

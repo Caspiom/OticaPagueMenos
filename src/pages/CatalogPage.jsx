@@ -1,9 +1,10 @@
-import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useEffect, useRef, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import { MessageCircle, ChevronRight } from 'lucide-react'
 import { WHATSAPP_NUMBER } from '../constants'
-import { useCatalog, formatPrice, tagClass, whatsappLink } from '../catalog/catalog'
+import { useCatalog, formatPrice, tagClass, whatsappLink, productPath, PAGE_SIZE } from '../catalog/catalog'
 import ColorSwatches from '../catalog/ColorSwatches'
+import Pagination from '../catalog/Pagination'
 import Navbar from '../components/Navbar'
 import Footer from '../components/Footer'
 import FloatingWhatsApp from '../components/FloatingWhatsApp'
@@ -13,12 +14,11 @@ const categories = ['Todos', 'Feminino', 'Masculino', 'Infantil', 'Unissex']
 function ProductCard({ product }) {
   const [selected, setSelected] = useState(0)
   const variant = product.variants[selected] ?? product.variants[0]
-  const href = whatsappLink(product, variant)
   const price = formatPrice(product.price)
 
   return (
     <div className="group bg-brand-gray rounded-2xl overflow-hidden border border-white/[0.06] hover:border-brand-yellow/40 hover:shadow-xl hover:shadow-brand-yellow/5 transition-all duration-300 hover:-translate-y-1">
-      <a href={href} target="_blank" rel="noopener noreferrer" className="block">
+      <Link to={productPath(product, variant)} className="block">
         {/* Image */}
         <div className="relative aspect-square overflow-hidden bg-[#F7F7F7]">
           <img
@@ -45,8 +45,7 @@ function ProductCard({ product }) {
           {/* Hover CTA overlay */}
           <div className="absolute inset-0 bg-brand-black/0 group-hover:bg-brand-black/55 transition-all duration-300 flex items-center justify-center opacity-0 group-hover:opacity-100">
             <span className="bg-brand-yellow text-brand-black text-xs font-bold px-4 py-2.5 rounded-full flex items-center gap-1.5 translate-y-3 group-hover:translate-y-0 transition-transform duration-300 shadow-lg">
-              <MessageCircle size={12} />
-              Consultar
+              Ver detalhes
             </span>
           </div>
         </div>
@@ -59,10 +58,19 @@ function ProductCard({ product }) {
           <p className="text-white/30 text-xs mt-0.5 truncate">{product.description}</p>
           {price && <p className="text-brand-yellow font-bold text-sm mt-1.5">{price}</p>}
         </div>
-      </a>
+      </Link>
 
-      <div className="px-3.5 pb-3 pt-2 min-h-[12px]">
+      <div className="px-3.5 pb-3.5 pt-2 flex items-center justify-between gap-2 min-h-[44px]">
         <ColorSwatches variants={product.variants} selected={selected} onSelect={setSelected} />
+        <a
+          href={whatsappLink(product, variant)}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="ml-auto flex items-center gap-1.5 text-white/55 hover:text-brand-yellow transition-colors text-xs font-semibold"
+        >
+          <MessageCircle size={13} />
+          Consultar
+        </a>
       </div>
     </div>
   )
@@ -85,12 +93,38 @@ function CatalogSkeleton() {
 }
 
 export default function CatalogPage() {
-  const [activeCategory, setActiveCategory] = useState('Todos')
+  // Categoria e página ficam na URL (?categoria=Masculino&pagina=2): dá para compartilhar e o "voltar" funciona.
+  const [params, setParams] = useSearchParams()
   const { products, error, loading } = useCatalog()
   const all = products ?? []
 
+  const activeCategory = categories.includes(params.get('categoria')) ? params.get('categoria') : 'Todos'
   const filtered =
     activeCategory === 'Todos' ? all : all.filter((p) => p.category === activeCategory)
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE))
+  const page = Math.min(Math.max(1, parseInt(params.get('pagina'), 10) || 1), totalPages)
+  const visible = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
+
+  const resultsRef = useRef(null)
+  const go = ({ categoria = activeCategory, pagina = 1 }) => {
+    const next = {}
+    if (categoria !== 'Todos') next.categoria = categoria
+    if (pagina > 1) next.pagina = String(pagina)
+    setParams(next)
+  }
+  const setActiveCategory = (categoria) => go({ categoria })
+  const goToPage = (pagina) => go({ pagina })
+
+  // Ao trocar de página, volta para o início da lista (e não para o topo do site).
+  const firstRender = useRef(true)
+  useEffect(() => {
+    if (firstRender.current) {
+      firstRender.current = false
+      return
+    }
+    resultsRef.current?.scrollIntoView({ block: 'start' })
+  }, [page, activeCategory])
 
   const counts = Object.fromEntries(
     categories.map((cat) => [
@@ -175,12 +209,13 @@ export default function CatalogPage() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
 
           {/* Results count */}
-          <div className="flex items-center justify-between py-6 border-b border-white/[0.05] mb-8">
+          <div ref={resultsRef} className="scroll-mt-40 flex items-center justify-between py-6 border-b border-white/[0.05] mb-8">
             <p className="text-white/35 text-sm">
               <span className="text-white/70 font-semibold">{filtered.length}</span> produto{filtered.length !== 1 ? 's' : ''} encontrado{filtered.length !== 1 ? 's' : ''}
               {activeCategory !== 'Todos' && (
                 <span className="text-brand-yellow ml-1">em {activeCategory}</span>
               )}
+              {totalPages > 1 && <span className="ml-2 text-white/30">· página {page} de {totalPages}</span>}
             </p>
             {activeCategory !== 'Todos' && (
               <button
@@ -204,11 +239,12 @@ export default function CatalogPage() {
           )}
           {products && filtered.length > 0 && (
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 md:gap-5">
-              {filtered.map((product) => (
+              {visible.map((product) => (
                 <ProductCard key={product.id} product={product} />
               ))}
             </div>
           )}
+          {products && <Pagination page={page} totalPages={totalPages} onChange={goToPage} />}
 
           {/* ─── Bottom CTA ─── */}
           <div className="mt-20 py-12 border-t border-white/[0.07] text-center">

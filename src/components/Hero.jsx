@@ -1,5 +1,7 @@
-import { MessageCircle, ChevronDown, Star } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { MessageCircle, ChevronDown, ChevronRight, Star, ArrowRight } from 'lucide-react'
 import { WHATSAPP_LINK } from '../constants'
+import { useCatalog, productPath } from '../catalog/catalog'
 
 const stats = [
   { value: '+20 mil', label: 'Clientes Atendidos' },
@@ -8,6 +10,13 @@ const stats = [
 ]
 
 export default function Hero() {
+  const { products } = useCatalog()
+  const featured = (products ?? []).filter((p) => p.featured)
+  const [main, ...others] = featured
+  const mainVariant = main?.variants[0]
+  const mini = others.slice(0, 3)
+  const total = products?.length ?? 0
+
   return (
     <section
       id="inicio"
@@ -27,7 +36,7 @@ export default function Hero() {
         />
       </div>
 
-      <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-24 pb-16 w-full">
+      <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-24 pb-32 w-full">
         <div className="grid lg:grid-cols-2 gap-12 lg:gap-8 items-center">
           {/* Left — Text Content */}
           <div className="space-y-8">
@@ -63,18 +72,18 @@ export default function Hero() {
 
             {/* CTAs */}
             <div className="flex flex-wrap gap-4">
+              <Link to="/catalogo" className="btn-primary text-base px-8 py-4">
+                Ver todas as armações
+                <ArrowRight size={20} />
+              </Link>
               <a
                 href={WHATSAPP_LINK}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="btn-primary text-base px-8 py-4"
+                className="btn-outline text-base px-8 py-4"
               >
                 <MessageCircle size={20} />
                 Falar no WhatsApp
-              </a>
-              <a href="#produtos" className="btn-outline text-base px-8 py-4">
-                Ver Coleção
-                <ChevronDown size={18} />
               </a>
             </div>
 
@@ -104,19 +113,59 @@ export default function Hero() {
             <div className="relative animate-float z-10">
               <div className="absolute inset-0 bg-brand-yellow/20 rounded-full blur-3xl scale-75" />
               <img
-                src="/imagens/swappy-20260327_114625.png"
-                alt="Armação Cat Eye — Ótica Pague Menos"
+                src={mainVariant?.images[0] ?? '/imagens/swappy-20260327_114625.png'}
+                alt={main ? `${main.name}, Ótica Pague Menos` : 'Armação, Ótica Pague Menos'}
                 className="relative w-72 h-72 lg:w-[420px] lg:h-[420px] object-contain drop-shadow-2xl"
               />
             </div>
 
             {/* Product badge */}
-            <div className="absolute bottom-4 right-4 lg:bottom-8 lg:right-8 bg-brand-gray/90 backdrop-blur-sm border border-brand-yellow/20 rounded-2xl px-4 py-3 text-left">
-              <p className="text-brand-yellow text-xs font-semibold">Novo Lançamento</p>
-              <p className="text-white text-sm font-bold mt-0.5">Cat Eye Elegance</p>
-              <p className="text-white/50 text-xs">Consulte condições</p>
-            </div>
+            {main && (
+              <Link
+                to={productPath(main, mainVariant)}
+                className="absolute top-4 right-0 lg:top-8 lg:right-4 z-20 bg-brand-gray/90 backdrop-blur-sm border border-brand-yellow/20 hover:border-brand-yellow/60 transition-colors rounded-2xl px-4 py-3 text-left"
+              >
+                <p className="text-brand-yellow text-xs font-semibold">Em destaque</p>
+                <p className="text-white text-sm font-bold mt-0.5">{main.name}</p>
+                <p className="text-white/50 text-xs inline-flex items-center gap-1">
+                  Ver armação <ChevronRight size={12} />
+                </p>
+              </Link>
+            )}
           </div>
+
+          {/* Mini catálogo: porta de entrada para as armações (ocupa as duas colunas) */}
+          {mini.length > 0 && (
+            <div className="lg:col-span-2 grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 pt-4">
+              {mini.map((p) => (
+                <Link
+                  key={p.id}
+                  to={productPath(p, p.variants[0])}
+                  className="group bg-white rounded-2xl aspect-[4/3] overflow-hidden relative"
+                >
+                  <img
+                    src={p.variants[0].images[0]}
+                    alt={p.name}
+                    loading="lazy"
+                    className="w-full h-full object-contain p-3 group-hover:scale-105 transition-transform duration-500"
+                  />
+                  <span className="absolute bottom-0 inset-x-0 bg-brand-black/80 text-white text-[11px] font-semibold px-3 py-1.5 truncate">
+                    {p.name}
+                  </span>
+                </Link>
+              ))}
+              <Link
+                to="/catalogo"
+                className="bg-brand-yellow text-brand-black rounded-2xl aspect-[4/3] flex flex-col items-center justify-center text-center p-3 hover:bg-yellow-400 transition-colors"
+              >
+                <span className="font-display text-3xl font-bold leading-none">{total ? `+${total}` : 'Veja'}</span>
+                <span className="text-xs font-bold mt-1">modelos no catálogo</span>
+                <span className="text-[11px] font-semibold mt-2 inline-flex items-center gap-1">
+                  Ver todas <ArrowRight size={12} />
+                </span>
+              </Link>
+            </div>
+          )}
         </div>
       </div>
 

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { MessageCircle, Eye } from 'lucide-react'
-import { useCatalog, formatPrice, tagClass, whatsappLink } from '../catalog/catalog'
+import { useCatalog, formatPrice, tagClass, whatsappLink, productPath } from '../catalog/catalog'
 import ColorSwatches from '../catalog/ColorSwatches'
 
 function FeaturedCard({ product }) {
@@ -29,15 +29,13 @@ function FeaturedCard({ product }) {
         )}
 
         <div className="absolute inset-0 bg-brand-black/70 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-center justify-center">
-          <a
-            href={href}
-            target="_blank"
-            rel="noopener noreferrer"
+          <Link
+            to={productPath(product, variant)}
             className="bg-brand-yellow text-brand-black font-bold px-5 py-2.5 rounded-full text-sm flex items-center gap-2 hover:scale-105 transition-transform"
           >
             <Eye size={15} />
             Ver Mais
-          </a>
+          </Link>
         </div>
       </div>
 
