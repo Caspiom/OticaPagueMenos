@@ -72,19 +72,19 @@ export default function Hero() {
 
             {/* CTAs */}
             <div className="flex flex-wrap gap-4">
-              <Link to="/catalogo" className="btn-primary text-base px-8 py-4">
-                Ver todas as armações
-                <ArrowRight size={20} />
-              </Link>
               <a
                 href={WHATSAPP_LINK}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="btn-outline text-base px-8 py-4"
+                className="btn-primary text-base px-8 py-4"
               >
                 <MessageCircle size={20} />
                 Falar no WhatsApp
               </a>
+              <Link to="/catalogo" className="btn-outline text-base px-8 py-4">
+                Ver todas as armações
+                <ArrowRight size={20} />
+              </Link>
             </div>
 
             {/* Stats */}
