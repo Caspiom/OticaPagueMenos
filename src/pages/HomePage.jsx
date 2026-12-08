@@ -1,33 +1,27 @@
-import Navbar from '../components/Navbar'
 import Hero from '../components/Hero'
-import BrandsStrip from '../components/BrandsStrip'
+import Offers from '../components/Offers'
+import Categories from '../components/Categories'
 import FeaturedProducts from '../components/FeaturedProducts'
-import Services from '../components/Services'
-import About from '../components/About'
-import Testimonials from '../components/Testimonials'
-import ContactCTA from '../components/ContactCTA'
+import HowItWorks from '../components/HowItWorks'
+import Reviews from '../components/Reviews'
 import Location from '../components/Location'
-import FloatingWhatsApp from '../components/FloatingWhatsApp'
-import Footer from '../components/Footer'
-import PriceBar from '../components/PriceBar'
+import usePageMeta from '../hooks/usePageMeta'
 
 export default function HomePage() {
+  usePageMeta({
+    description:
+      'Óculos de grau, solares e lentes de contato no Shopping Piedade, Salvador/BA. Exame de vista gratuito e parcelamento em até 6x sem juros.',
+    path: '/',
+  })
   return (
-    <div className="bg-brand-black text-white overflow-x-hidden">
-      <Navbar />
-      <main>
-        <Hero />
-        <PriceBar />
-        <BrandsStrip />
-        <FeaturedProducts />
-        <Services />
-        <About />
-        <Testimonials />
-        <ContactCTA />
-        <Location />
-      </main>
-      <Footer />
-      <FloatingWhatsApp />
-    </div>
+    <>
+      <Hero />
+      <Offers />
+      <Categories />
+      <FeaturedProducts />
+      <HowItWorks />
+      <Reviews />
+      <Location />
+    </>
   )
 }

@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://oticapaguemenos.com.br/sitemap.xml

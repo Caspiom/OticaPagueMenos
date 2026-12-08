@@ -1,0 +1,10 @@
+node_modules/
+dist/
+public/sitemap.xml
+.env
+.env.*
+!.env.example
+.DS_Store
+*.log
+.vscode/*
+!.vscode/extensions.json
