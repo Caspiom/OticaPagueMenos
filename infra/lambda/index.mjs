@@ -155,7 +155,8 @@ async function listProducts() {
 
 async function createProduct(body) {
   const items = await scanAll()
-  const nextPosition = items.reduce((m, p) => Math.max(m, p.position), 0) + 1
+  // Novos óculos entram no topo do catálogo (posição menor que todas as existentes).
+  const nextPosition = items.reduce((m, p) => Math.min(m, p.position), 1) - 1
   const now = new Date().toISOString()
   const item = {
     ...clean({ position: nextPosition, ...body }, { id: randomUUID() }),
